@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Clock">
+<meta name="theme-color" content="#000000">
+<title>Clock</title>
+<style>
+  :root {
+    --bg: #000000;
+    --time: #f5f5f7;
+    --date: #6e6e73;
+    --ampm: #8e8e93;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-font-smoothing: antialiased;
+    cursor: pointer;
+    transition: filter 0.8s ease;
+  }
+
+  /* nightstand mode: deeply dimmed + warm amber tint, easy on the eyes */
+  body.night {
+    filter: brightness(0.42) sepia(0.55) saturate(2.2) hue-rotate(-18deg);
+  }
+
+  .clock {
+    display: flex;
+    align-items: baseline;
+    color: var(--time);
+    font-size: clamp(72px, 26vw, 168px);
+    font-weight: 200;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  .colon {
+    transition: opacity 0.12s ease;
+    /* nudge the colon up so it sits visually centered between the digits */
+    transform: translateY(-0.06em);
+    padding: 0 0.02em;
+  }
+
+  .colon.off {
+    opacity: 0;
+  }
+
+  .ampm {
+    color: var(--ampm);
+    font-size: clamp(20px, 6vw, 40px);
+    font-weight: 300;
+    letter-spacing: 0.01em;
+    margin-left: clamp(8px, 2.5vw, 18px);
+    transform: translateY(-0.1em);
+  }
+
+  .date {
+    margin-top: clamp(10px, 3vw, 22px);
+    color: var(--date);
+    font-size: clamp(15px, 4.6vw, 26px);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .hint {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 28px);
+    left: 50%;
+    transform: translateX(-50%);
+    color: #48484a;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.03em;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    pointer-events: none;
+  }
+
+  .hint.show {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+  <div class="clock">
+    <span id="hours">12</span><span class="colon" id="colon">:</span><span id="minutes">00</span><span class="ampm" id="ampm">AM</span>
+  </div>
+  <div class="date" id="date">January 1, 2026</div>
+  <div class="hint" id="hint">tap to dim</div>
+
+<script>
+  const hoursEl   = document.getElementById('hours');
+  const minutesEl = document.getElementById('minutes');
+  const ampmEl    = document.getElementById('ampm');
+  const colonEl   = document.getElementById('colon');
+  const dateEl    = document.getElementById('date');
+
+  const months = ['January','February','March','April','May','June',
+                  'July','August','September','October','November','December'];
+
+  function render() {
+    const now = new Date();
+
+    let h = now.getHours();
+    const m = now.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+
+    h = h % 12;
+    if (h === 0) h = 12;
+
+    hoursEl.textContent   = h;
+    minutesEl.textContent = String(m).padStart(2, '0');
+    ampmEl.textContent    = ampm;
+
+    // blinking colon: visible on even seconds, hidden on odd seconds
+    colonEl.classList.toggle('off', now.getSeconds() % 2 === 1);
+
+    dateEl.textContent = months[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+  }
+
+  // tick precisely on each second boundary so the blink stays in sync
+  function loop() {
+    render();
+    const delay = 1000 - (Date.now() % 1000);
+    setTimeout(loop, delay);
+  }
+
+  render();
+  loop();
+
+  // keep accurate if the tab is backgrounded then refocused
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) render();
+  });
+
+  // --- nightstand mode: tap anywhere to toggle a dimmed, warm state ---
+  const hintEl = document.getElementById('hint');
+  let hintTimer;
+
+  function flashHint(text) {
+    hintEl.textContent = text;
+    hintEl.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintEl.classList.remove('show'), 2200);
+  }
+
+  document.body.addEventListener('click', () => {
+    const dimmed = document.body.classList.toggle('night');
+    flashHint(dimmed ? 'tap to wake' : 'tap to dim');
+  });
+
+  // show the hint once on load so the gesture is discoverable
+  setTimeout(() => flashHint('tap to dim'), 900);
+</script>
+</body>
+</html>
